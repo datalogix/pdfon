@@ -1,6 +1,22 @@
 # Changelog
 
 
+## v0.2.5
+
+[compare changes](https://github.com/datalogix/pdfon/compare/v0.2.4...v0.2.5)
+
+### 🩹 Fixes
+
+- Usa lista NFKC pré-calculada na normalização da busca ([17eef37](https://github.com/datalogix/pdfon/commit/17eef37))
+
+### 🏡 Chore
+
+- Define allowBuilds do pnpm para esbuild e @parcel/watcher ([d1b5c8f](https://github.com/datalogix/pdfon/commit/d1b5c8f))
+
+### ❤️ Contributors
+
+- Ricardo Gobbo De Souza ([@ricardogobbosouza](https://github.com/ricardogobbosouza))
+
 ## v0.2.4
 
 [compare changes](https://github.com/datalogix/pdfon/compare/v0.2.3...v0.2.4)
