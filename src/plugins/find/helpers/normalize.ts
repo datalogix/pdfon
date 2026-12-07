@@ -15,9 +15,14 @@ const CHARACTERS_TO_NORMALIZE = {
 
 const DIACRITICS_REG_EXP = /\p{M}+/gu
 const SYLLABLES_REG_EXP = /[\uAC00-\uD7AF\uFA6C\uFACF-\uFAD1\uFAD5-\uFAD7]+/g
-const SYLLABLES_LENGTHS = new Map()
+const SYLLABLES_LENGTHS = new Map<string, number>()
 const FIRST_CHAR_SYLLABLES_REG_EXP = '[\\u1100-\\u1112\\ud7a4-\\ud7af\\ud84a\\ud84c\\ud850\\ud854\\ud857\\ud85f]'
-const NFKC_CHARS_TO_NORMALIZE = new Map()
+const NFKC_CHARS_TO_NORMALIZE = new Map<string, string>()
+
+// Chars that must be replaced by their NFKC counterpart during a search.
+// Precomputed (as in PDF.js production builds): computing it at runtime depends on
+// the browser's Unicode version and doesn't match across browsers.
+const NORMALIZE_WITH_NFKC = ' ¨ª¯²-µ¸-º¼-¾Ĳ-ĳĿ-ŀŉſǄ-ǌǱ-ǳʰ-ʸ˘-˝ˠ-ˤʹͺ;΄-΅·ϐ-ϖϰ-ϲϴ-ϵϹևٵ-ٸक़-य़ড়-ঢ়য়ਲ਼ਸ਼ਖ਼-ਜ਼ਫ਼ଡ଼-ଢ଼ำຳໜ-ໝ༌གྷཌྷདྷབྷཛྷཀྵჼᴬ-ᴮᴰ-ᴺᴼ-ᵍᵏ-ᵪᵸᶛ-ᶿẚ-ẛάέήίόύώΆ᾽-῁ΈΉ῍-῏ΐΊ῝-῟ΰΎ῭-`ΌΏ´-῾ - ‑‗․-… ″-‴‶-‷‼‾⁇-⁉⁗ ⁰-ⁱ⁴-₎ₐ-ₜ₨℀-℃℅-ℇ℉-ℓℕ-№ℙ-ℝ℠-™ℤΩℨK-ℭℯ-ℱℳ-ℹ℻-⅀ⅅ-ⅉ⅐-ⅿ↉∬-∭∯-∰〈-〉①-⓪⨌⩴-⩶⫝̸ⱼ-ⱽⵯ⺟⻳⼀-⿕　〶〸-〺゛-゜ゟヿㄱ-ㆎ㆒-㆟㈀-㈞㈠-㉇㉐-㉾㊀-㏿ꚜ-ꚝꝰꟲ-ꟴꟸ-ꟹꭜ-ꭟꭩ豈-嗀塚晴凞-羽蘒諸逸-都飯-舘並-龎ﬀ-ﬆﬓ-ﬗיִײַ-זּטּ-לּמּנּ-סּףּ-פּצּ-ﮱﯓ-ﴽﵐ-ﶏﶒ-ﷇﷰ-﷼︐-︙︰-﹄﹇-﹒﹔-﹦﹨-﹫ﹰ-ﹲﹴﹶ-ﻼ！-ﾾￂ-ￇￊ-ￏￒ-ￗￚ-ￜ￠-￦'
 
 let noSyllablesRegExp: RegExp | null = null
 let withSyllablesRegExp: RegExp | null = null
@@ -50,14 +55,13 @@ export function normalize(text: string) {
   } else {
     // Compile the regular expression for text normalization once.
     const replace = Object.keys(CHARACTERS_TO_NORMALIZE).join('')
-    const toNormalizeWithNFKC = getNormalizeWithNFKC()
 
     // 3040-309F: Hiragana
     // 30A0-30FF: Katakana
     const CJK = '(?:\\p{Ideographic}|[\u3040-\u30FF])'
     const HKDiacritics = '(?:\u3099|\u309A)'
     const CompoundWord = '\\p{Ll}-\\n\\p{Lu}'
-    const regexp = `([${replace}])|([${toNormalizeWithNFKC}])|(${HKDiacritics}\\n)|(\\p{M}+(?:-\\n)?)|(${CompoundWord})|(\\S-\\n)|(${CJK}\\n)|(\\n)`
+    const regexp = `([${replace}])|([${NORMALIZE_WITH_NFKC}])|(${HKDiacritics}\\n)|(\\p{M}+(?:-\\n)?)|(${CompoundWord})|(\\S-\\n)|(${CJK}\\n)|(\\n)`
 
     if (syllablePositions.length === 0) {
       // Most of the syllables belong to Hangul so there are no need
@@ -136,7 +140,7 @@ export function normalize(text: string) {
         // Use the NFKC representation to normalize the char.
         let replacement = NFKC_CHARS_TO_NORMALIZE.get(p2)
         if (!replacement) {
-          replacement = p2.normalize('NFKC')
+          replacement = (p2 as string).normalize('NFKC')
           NFKC_CHARS_TO_NORMALIZE.set(p2, replacement)
         }
         const jj = replacement.length
@@ -249,7 +253,7 @@ export function normalize(text: string) {
         return ' '
       }
 
-      // p8
+      // p9
       if (i + eol === syllablePositions[syllableIndex]?.[1]) {
         // A syllable (1 char) is replaced with several chars (n) so
         // newCharsLen = n - 1.
@@ -278,45 +282,4 @@ export function normalize(text: string) {
     positions: [Array.from(starts), Array.from(shifts)],
     hasDiacritics,
   }
-}
-
-let NormalizeWithNFKC
-function getNormalizeWithNFKC() {
-  NormalizeWithNFKC ||= ' ¨ª¯²-µ¸-º¼-¾Ĳ-ĳĿ-ŀŉſǄ-ǌǱ-ǳʰ-ʸ˘-˝ˠ-ˤʹͺ;΄-΅·ϐ-ϖϰ-ϲϴ-ϵϹևٵ-ٸक़-य़ড়-ঢ়য়ਲ਼ਸ਼ਖ਼-ਜ਼ਫ਼ଡ଼-ଢ଼ำຳໜ-ໝ༌གྷཌྷདྷབྷཛྷཀྵჼᴬ-ᴮᴰ-ᴺᴼ-ᵍᵏ-ᵪᵸᶛ-ᶿẚ-ẛάέήίόύώΆ᾽-῁ΈΉ῍-῏ΐΊ῝-῟ΰΎ῭-`ΌΏ´-῾ - ‑‗․-… ″-‴‶-‷‼‾⁇-⁉⁗ ⁰-ⁱ⁴-₎ₐ-ₜ₨℀-℃℅-ℇ℉-ℓℕ-№ℙ-ℝ℠-™ℤΩℨK-ℭℯ-ℱℳ-ℹ℻-⅀ⅅ-ⅉ⅐-ⅿ↉∬-∭∯-∰〈-〉①-⓪⨌⩴-⩶⫝̸ⱼ-ⱽⵯ⺟⻳⼀-⿕　〶〸-〺゛-゜ゟヿㄱ-ㆎ㆒-㆟㈀-㈞㈠-㉇㉐-㉾㊀-㏿ꚜ-ꚝꝰꟲ-ꟴꟸ-ꟹꭜ-ꭟꭩ豈-嗀塚晴凞-羽蘒諸逸-都飯-舘並-龎ﬀ-ﬆﬓ-ﬗיִײַ-זּטּ-לּמּנּ-סּףּ-פּצּ-ﮱﯓ-ﴽﵐ-ﶏﶒ-ﷇﷰ-﷼︐-︙︰-﹄﹇-﹒﹔-﹦﹨-﹫ﹰ-ﹲﹴﹶ-ﻼ！-ﾾￂ-ￇￊ-ￏￒ-ￗￚ-ￜ￠-￦'
-
-  const ranges: string[] = []
-  const range: number[] = []
-  const diacriticsRegex = /^\p{M}$/u
-  // Some chars must be replaced by their NFKC counterpart during a search.
-  for (let i = 0; i < 65536; i++) {
-    const c = String.fromCharCode(i)
-    if (c.normalize('NFKC') !== c && !diacriticsRegex.test(c)) {
-      if (range.length !== 2) {
-        range[0] = range[1] = i
-        continue
-      }
-      if (range[1] + 1 !== i) {
-        if (range[0] === range[1]) {
-          ranges.push(String.fromCharCode(range[0]))
-        } else {
-          ranges.push(
-            `${String.fromCharCode(range[0])}-${String.fromCharCode(
-              range[1],
-            )}`,
-          )
-        }
-        range[0] = range[1] = i
-      } else {
-        range[1] = i
-      }
-    }
-  }
-
-  if (ranges.join('') !== NormalizeWithNFKC) {
-    throw new Error(
-      'getNormalizeWithNFKC - update the `NormalizeWithNFKC` string.',
-    )
-  }
-
-  return NormalizeWithNFKC
 }
